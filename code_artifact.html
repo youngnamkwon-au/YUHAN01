@@ -1,0 +1,1914 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>스마트 유통장부 — 유한킴벌리 도매·납품 관리</title>
+  <!-- Tailwind CSS 로드 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              900: '#0f172a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #e2e8f0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 커스텀 스크롤바 숨김 (칩 가로 스크롤용) */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="font-sans text-slate-800 antialiased">
+
+  <!-- 모바일 프레임 컨테이너 (max-w-md 중앙 정렬) -->
+  <div id="app" class="max-w-md mx-auto min-h-screen bg-slate-50 shadow-2xl flex flex-col relative pb-24">
+
+    <!-- 상단 고정 헤더 -->
+    <header class="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3.5 shadow-md flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center font-bold text-sm shadow-inner">
+          YK
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-tight tracking-tight">유통장부 프로토타입</h1>
+          <p class="text-[11px] text-slate-400">드롭다운 · 체크 중심 현장 관리</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button onclick="openResetModal()" class="text-xs bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 px-2.5 py-2 rounded-xl border border-slate-700 transition font-medium">
+          샘플 초기화
+        </button>
+      </div>
+    </header>
+
+    <!-- 토스트 / 메시지 알림 배너 -->
+    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-full max-w-sm px-4 pointer-events-none transition-all duration-300 opacity-0 -translate-y-2">
+      <div id="toast-box" class="bg-slate-900/95 text-white text-sm font-medium px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-2.5">
+        <span id="toast-icon" class="text-emerald-400 text-base">✓</span>
+        <span id="toast-msg" class="leading-snug">저장되었습니다.</span>
+      </div>
+    </div>
+
+    <!-- 메인 컨텐츠 영역 (4개 탭 전환) -->
+    <main class="flex-1 p-4 space-y-4">
+
+      <!-- ========================================================= -->
+      <!-- 탭 1: 납품 입력 (메인 화면)                                -->
+      <!-- ========================================================= -->
+      <section id="tab-delivery" class="space-y-4">
+        <!-- 타이틀 & 음성 시뮬레이션 버튼 -->
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">1. 납품 전표 입력</h2>
+            <p class="text-xs text-slate-500">거래처와 표준 품목을 선택해 출고·매출을 기록합니다.</p>
+          </div>
+          <button onclick="openVoiceModal()" class="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold px-3.5 py-2.5 rounded-2xl shadow-md transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+            </svg>
+            음성 자동채우기
+          </button>
+        </div>
+
+        <!-- 거래처 선택 카드 -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="del-customer-select" class="text-xs font-bold text-slate-700 uppercase tracking-wider">거래처 선택</label>
+            <input type="date" id="del-date" class="text-xs font-medium text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <!-- 거래처 검색 필터 입력 -->
+          <div class="relative">
+            <input type="text" id="del-customer-search" oninput="filterCustomerDropdown()" placeholder="거래처명 초성·키워드 빠른 검색..." class="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+            </svg>
+          </div>
+
+          <!-- 거래처 드롭다운 -->
+          <select id="del-customer-select" onchange="onDeliveryCustomerChange()" class="w-full text-base font-semibold bg-white border-2 border-slate-200 rounded-xl px-3.5 py-3 text-slate-900 focus:outline-none focus:border-blue-600 transition">
+          </select>
+
+          <!-- 최근 거래처 원탭 칩 -->
+          <div>
+            <span class="text-[11px] font-medium text-slate-400 block mb-1.5">자주 찾는 거래처 (원탭 선택)</span>
+            <div id="recent-customer-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+          </div>
+
+          <!-- 선택된 거래처 미수금 · 결제조건 안내 배너 -->
+          <div id="del-customer-banner" class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center justify-between text-xs">
+            <div>
+              <span class="text-amber-800 font-medium">현재 미수금:</span>
+              <span id="del-cust-receivable" class="text-amber-950 font-bold text-sm ml-1">0원</span>
+            </div>
+            <div class="bg-amber-100 text-amber-900 font-semibold px-2.5 py-1 rounded-lg">
+              결제조건: <span id="del-cust-terms">-</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2단 연동 품목 선택 및 담기 카드 -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">품목 및 단가 선택</span>
+            <span id="del-product-stock-hint" class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg">
+              현재고: -
+            </span>
+          </div>
+
+          <!-- 1차 카테고리 드롭다운 -->
+          <div>
+            <label class="text-xs text-slate-500 block mb-1">1차 카테고리</label>
+            <select id="del-category-select" onchange="onDeliveryCategoryChange()" class="w-full text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 focus:outline-none focus:border-blue-600">
+            </select>
+          </div>
+
+          <!-- 2차 표준 품목명/규격 드롭다운 -->
+          <div>
+            <label class="text-xs text-slate-500 block mb-1">2차 표준 품목 / 규격</label>
+            <select id="del-product-select" onchange="onDeliveryProductChange()" class="w-full text-sm font-bold bg-white border-2 border-blue-200 rounded-xl px-3.5 py-3 text-slate-900 focus:outline-none focus:border-blue-600">
+            </select>
+          </div>
+
+          <!-- 수량, 단위, 판매단가 입력 -->
+          <div class="grid grid-cols-12 gap-2">
+            <div class="col-span-4">
+              <label class="text-xs text-slate-500 block mb-1">수량</label>
+              <input type="number" id="del-qty" value="1" min="1" step="1" oninput="updateDeliveryPreview()" class="w-full text-base font-bold text-center bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-2 focus:outline-none focus:border-blue-600" />
+            </div>
+            <div class="col-span-3">
+              <label class="text-xs text-slate-500 block mb-1">단위</label>
+              <select id="del-unit-type" onchange="onDeliveryUnitChange()" class="w-full text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl py-3 px-2 text-slate-800 focus:outline-none focus:border-blue-600">
+                <option value="BOX">박스</option>
+                <option value="EA">통·팩</option>
+              </select>
+            </div>
+            <div class="col-span-5">
+              <label class="text-xs text-slate-500 block mb-1">판매단가 (원)</label>
+              <input type="number" id="del-unit-price" step="100" oninput="updateDeliveryPreview()" class="w-full text-base font-bold text-right bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 focus:outline-none focus:border-blue-600" />
+            </div>
+          </div>
+
+          <!-- 단가·원가 정보 및 + 품목 추가 버튼 -->
+          <div class="flex items-center justify-between text-[11px] text-slate-500 bg-slate-50 px-3 py-2 rounded-xl">
+            <span>입수: <strong id="del-pack-info" class="text-slate-700">-</strong></span>
+            <span>이동평균원가: <strong id="del-cost-info" class="text-slate-700">-</strong></span>
+          </div>
+
+          <button type="button" onclick="addDeliveryCartItem()" class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 font-bold text-sm border border-slate-300/80 flex items-center justify-center gap-1.5 transition">
+            <span class="text-lg leading-none">+</span> 현재 품목 전표에 추가 (다중 품목 담기)
+          </button>
+
+          <!-- 담긴 품목 리스트 (장바구니) -->
+          <div id="del-cart-container" class="hidden space-y-2 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-blue-700">담긴 품목 목록 (<span id="del-cart-count">0</span>건)</span>
+              <button type="button" onclick="clearDeliveryCart()" class="text-[11px] text-rose-500 underline">비우기</button>
+            </div>
+            <div id="del-cart-list" class="space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- 실시간 매출 · 마진 미리보기 카드 -->
+        <div id="del-preview-card" class="bg-slate-900 text-white p-4 rounded-2xl shadow-md space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-slate-400 font-medium">전표 합계 미리보기</span>
+            <span id="del-margin-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">
+              정상 마진
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <div>
+              <span class="text-xs text-slate-400 block">예상 매출액</span>
+              <span id="del-total-sales" class="text-xl font-bold tracking-tight">0원</span>
+            </div>
+            <div class="text-right">
+              <span class="text-xs text-slate-400 block">예상 매출총이익 (마진율)</span>
+              <span id="del-total-margin" class="text-base font-bold text-emerald-400">0원 (0.0%)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 원탭 상태 체크박스 -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-2.5">
+          <label class="flex items-start gap-3 p-3 rounded-xl border-2 border-emerald-200 bg-emerald-50/60 cursor-pointer select-none">
+            <input type="checkbox" id="del-check-completed" checked onchange="onDeliveryCheckboxChange()" class="mt-0.5 w-5 h-5 rounded accent-emerald-600" />
+            <div class="flex-1">
+              <span class="text-sm font-bold text-emerald-950 block">납품 완료 (체크 시 재고 차감 · 마진 확정)</span>
+              <span class="text-[11px] text-emerald-700">체크 해제 시 '납품 예정'으로 저장되어 실재고는 유지됩니다.</span>
+            </div>
+          </label>
+
+          <label id="del-paid-label" class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer select-none">
+            <input type="checkbox" id="del-check-paid" class="mt-0.5 w-5 h-5 rounded accent-blue-600" />
+            <div class="flex-1">
+              <span class="text-sm font-bold text-slate-800 block">당일 수금 완료 (체크 시 미수금 즉시 0원 처리)</span>
+              <span class="text-[11px] text-slate-500">현금·계좌이체 즉시 입금 시 체크하세요.</span>
+            </div>
+          </label>
+        </div>
+
+        <!-- 저장 실행 버튼 -->
+        <button type="button" onclick="submitDelivery()" class="w-full py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-base shadow-lg shadow-blue-600/25 transition">
+          납품 전표 저장하기
+        </button>
+      </section>
+
+
+      <!-- ========================================================= -->
+      <!-- 탭 2: 매입(입고) 등록                                     -->
+      <!-- ========================================================= -->
+      <section id="tab-purchase" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">2. 매입(입고) 등록</h2>
+            <p class="text-xs text-slate-500">유한킴벌리 및 매입처 입고를 등록하고 원가를 갱신합니다.</p>
+          </div>
+          <span class="text-xs font-bold bg-indigo-100 text-indigo-800 px-3 py-1.5 rounded-xl">유한킴벌리 주력</span>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-3.5">
+          <!-- 입고일 & 매입처 -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">입고일자</label>
+              <input type="date" id="pur-date" class="w-full text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-indigo-600" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">공급처(매입처)</label>
+              <input type="text" id="pur-supplier" value="유한킴벌리" class="w-full text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:border-indigo-600" />
+            </div>
+          </div>
+
+          <!-- 1차 카테고리 -->
+          <div>
+            <label class="text-xs text-slate-500 block mb-1">1차 카테고리</label>
+            <select id="pur-category-select" onchange="onPurchaseCategoryChange()" class="w-full text-sm font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-3 text-slate-800 focus:outline-none focus:border-indigo-600">
+            </select>
+          </div>
+
+          <!-- 2차 표준 품목 -->
+          <div>
+            <label class="text-xs text-slate-500 block mb-1">2차 표준 품목 / 규격</label>
+            <select id="pur-product-select" onchange="onPurchaseProductChange()" class="w-full text-sm font-bold bg-white border-2 border-indigo-200 rounded-xl px-3.5 py-3 text-slate-900 focus:outline-none focus:border-indigo-600">
+            </select>
+          </div>
+
+          <!-- 매입 수량(박스) & 매입 총금액 -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">매입 수량 (박스)</label>
+              <input type="number" id="pur-qty" value="10" min="1" step="1" oninput="updatePurchasePreview()" class="w-full text-base font-bold text-center bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 focus:outline-none focus:border-indigo-600" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">매입 총금액 (원)</label>
+              <input type="number" id="pur-total-amount" step="100" oninput="updatePurchasePreview()" class="w-full text-base font-bold text-right bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-3 focus:outline-none focus:border-indigo-600" />
+            </div>
+          </div>
+
+          <!-- 부가세 포함 체크박스 -->
+          <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
+            <input type="checkbox" id="pur-vat-included" checked onchange="updatePurchasePreview()" class="w-4 h-4 rounded accent-indigo-600" />
+            <span class="text-xs font-semibold text-slate-700">부가세(VAT) 포함 금액으로 입력 (해제 시 10% 자동 가산)</span>
+          </label>
+
+          <!-- 실시간 단가 및 이동평균원가 계산 안내 -->
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 space-y-1.5 text-xs">
+            <div class="flex justify-between">
+              <span class="text-indigo-700">이번 입고 박스당 단가 (VAT포함):</span>
+              <strong id="pur-unit-cost-preview" class="text-indigo-950 text-sm">0원</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-indigo-700">기존 재고 / 기존 이동평균원가:</span>
+              <span id="pur-current-info" class="text-indigo-900 font-medium">0박스 / 0원</span>
+            </div>
+            <div class="pt-1.5 border-t border-indigo-200/80 flex justify-between items-center">
+              <span class="text-indigo-800 font-bold">입고 후 예상 이동평균원가:</span>
+              <strong id="pur-new-avg-cost" class="text-indigo-700 text-sm">0원</strong>
+            </div>
+          </div>
+
+          <!-- 입고 확정 체크박스 -->
+          <label class="flex items-start gap-3 p-3 rounded-xl border-2 border-indigo-200 bg-indigo-50/50 cursor-pointer select-none">
+            <input type="checkbox" id="pur-check-confirm" checked class="mt-0.5 w-5 h-5 rounded accent-indigo-600" />
+            <div class="flex-1">
+              <span class="text-sm font-bold text-indigo-950 block">입고 확정 (현재고 증가 · 이동평균단가 갱신)</span>
+              <span class="text-[11px] text-indigo-700">마스터에는 품목·입수만 두고, 매입 전표로 수량과 원가를 관리합니다.</span>
+            </div>
+          </label>
+
+          <button type="button" onclick="submitPurchase()" class="w-full py-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-base shadow-lg shadow-indigo-600/25 transition">
+            입고 전표 저장하기
+          </button>
+        </div>
+
+        <!-- 최근 매입 이력 미니 리스트 -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider">최근 입고(매입) 이력</h3>
+          <div id="pur-history-list" class="space-y-2 text-xs"></div>
+        </div>
+      </section>
+
+
+      <!-- ========================================================= -->
+      <!-- 탭 3: 재고 · 마진 현황                                    -->
+      <!-- ========================================================= -->
+      <section id="tab-inventory" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">3. 재고 · 마진 현황</h2>
+            <p class="text-xs text-slate-500">품목별 실재고·원가·마진율 확인 및 발주 체크</p>
+          </div>
+          <button onclick="openNewProductModal()" class="text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white px-3 py-2 rounded-xl shadow-sm transition">
+            + 새 품목 마스터
+          </button>
+        </div>
+
+        <!-- 필터 탭 버튼 -->
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-200/80 p-1 rounded-2xl">
+          <button type="button" onclick="setInventoryFilter('ALL')" id="inv-filter-ALL" class="py-2 text-xs font-bold rounded-xl bg-white text-slate-900 shadow-sm transition">
+            전체 보기
+          </button>
+          <button type="button" onclick="setInventoryFilter('LOW_STOCK')" id="inv-filter-LOW_STOCK" class="py-2 text-xs font-bold rounded-xl text-slate-600 transition">
+            발주 필요만
+          </button>
+          <button type="button" onclick="setInventoryFilter('LOW_MARGIN')" id="inv-filter-LOW_MARGIN" class="py-2 text-xs font-bold rounded-xl text-slate-600 transition">
+            저마진 경고
+          </button>
+        </div>
+
+        <!-- 품목별 카드 리스트 -->
+        <div id="inventory-card-list" class="space-y-2.5"></div>
+
+        <!-- 선택 품목 유한킴벌리 발주서 생성 버튼 -->
+        <div class="pt-2">
+          <button type="button" onclick="openOrderSummaryModal()" class="w-full py-4 rounded-2xl bg-amber-500 hover:bg-amber-600 active:scale-[0.99] text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/25 flex items-center justify-center gap-2 transition">
+            <span>선택 품목 유한킴벌리 발주서 생성 (<span id="order-checked-count">0</span>건)</span>
+          </button>
+        </div>
+      </section>
+
+
+      <!-- ========================================================= -->
+      <!-- 탭 4: 수금 · 주간 정산                                    -->
+      <!-- ========================================================= -->
+      <section id="tab-settlement" class="hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">4. 수금 · 주간 정산</h2>
+            <p class="text-xs text-slate-500">미수금 체크 및 주간 매출·마진·수금 성과 요약</p>
+          </div>
+          <span class="text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded-xl">실시간 원장</span>
+        </div>
+
+        <!-- 상단 서브 탭 -->
+        <div class="grid grid-cols-2 gap-2 bg-slate-200/80 p-1 rounded-2xl">
+          <button type="button" onclick="setSettlementSubTab('RECEIVABLE')" id="set-sub-RECEIVABLE" class="py-2.5 text-xs font-bold rounded-xl bg-white text-slate-900 shadow-sm transition">
+            미수금 · 납품예정 체크
+          </button>
+          <button type="button" onclick="setSettlementSubTab('WEEKLY')" id="set-sub-WEEKLY" class="py-2.5 text-xs font-bold rounded-xl text-slate-600 transition">
+            주간 요약 · CSV 내보내기
+          </button>
+        </div>
+
+        <!-- 서브탭 A: 미수금 체크 -->
+        <div id="settlement-receivable-view" class="space-y-3.5">
+          <!-- 총 미수금 배너 -->
+          <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-semibold text-rose-700 block">총 미수금 잔액</span>
+              <strong id="set-total-receivable" class="text-xl font-bold text-rose-950">0원</strong>
+            </div>
+            <div class="text-right">
+              <span class="text-xs font-semibold text-slate-500 block">누적 수금액</span>
+              <strong id="set-total-collected" class="text-sm font-bold text-emerald-700">0원</strong>
+            </div>
+          </div>
+
+          <!-- 납품 예정 건 (예정 -> 완료 전환) -->
+          <div id="planned-deliveries-box" class="hidden bg-amber-50/80 border border-amber-200 rounded-2xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-amber-900">출고 대기 (납품 예정 건)</span>
+              <span class="text-[11px] text-amber-700">완료 전환 시 재고 차감</span>
+            </div>
+            <div id="planned-deliveries-list" class="space-y-2"></div>
+          </div>
+
+          <!-- 거래처별 미수금 체크리스트 -->
+          <div class="space-y-2">
+            <span class="text-xs font-bold text-slate-700 block px-1">거래처별 미수금 목록 (체크 후 입금 처리)</span>
+            <div id="receivable-customer-list" class="space-y-2"></div>
+          </div>
+
+          <!-- 입금 처리 액션 카드 -->
+          <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">선택 거래처 입금 처리</span>
+              <span id="selected-rec-summary" class="text-xs font-bold text-blue-600">0곳 선택됨</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="processFullCollection()" class="py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-xs shadow-sm transition">
+                선택 건 전액 수금 완료
+              </button>
+              <button type="button" onclick="openPartialPaymentModal()" class="py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-white font-bold text-xs shadow-sm transition">
+                부분 입금액 직접 입력
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 서브탭 B: 주간 요약 · CSV -->
+        <div id="settlement-weekly-view" class="hidden space-y-4">
+          <!-- KPI 4개 카드 -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+              <span class="text-[11px] font-semibold text-slate-500 block">총 매입액 (입고)</span>
+              <strong id="kpi-purchase" class="text-base font-bold text-slate-900 mt-1 block">0원</strong>
+            </div>
+            <div class="bg-blue-50/70 p-3.5 rounded-2xl border border-blue-200 shadow-sm">
+              <span class="text-[11px] font-semibold text-blue-700 block">총 매출액 (납품완료)</span>
+              <strong id="kpi-sales" class="text-base font-bold text-blue-950 mt-1 block">0원</strong>
+            </div>
+            <div class="bg-emerald-50/70 p-3.5 rounded-2xl border border-emerald-200 shadow-sm">
+              <span class="text-[11px] font-semibold text-emerald-700 block">매출총이익 (평균마진율)</span>
+              <strong id="kpi-margin" class="text-base font-bold text-emerald-900 mt-1 block">0원 (0%)</strong>
+            </div>
+            <div class="bg-amber-50/70 p-3.5 rounded-2xl border border-amber-200 shadow-sm">
+              <span class="text-[11px] font-semibold text-amber-800 block">총 수금액 / 잔여 미수</span>
+              <strong id="kpi-collection" class="text-sm font-bold text-amber-950 mt-1 block">0원 / 0원</strong>
+            </div>
+          </div>
+
+          <!-- CSV 다운로드 버튼 -->
+          <button type="button" onclick="exportWeeklyCSV()" class="w-full py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            주간 정산 내역 CSV 다운로드 (엑셀 호환)
+          </button>
+
+          <!-- 최근 전표 내역 리스트 -->
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5">
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider">최근 거래 전표 원장</h3>
+            <div id="weekly-tx-list" class="space-y-2"></div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 하단 고정 4개 탭 네비게이션 -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-slate-200 px-2 py-2 z-30 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+      <div class="grid grid-cols-4 gap-1">
+        <button type="button" onclick="switchTab('delivery')" id="nav-delivery" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-blue-600 bg-blue-50 font-bold transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" />
+          </svg>
+          <span class="text-[11px]">납품 입력</span>
+        </button>
+
+        <button type="button" onclick="switchTab('purchase')" id="nav-purchase" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 hover:bg-slate-50 font-medium transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+          </svg>
+          <span class="text-[11px]">매입 등록</span>
+        </button>
+
+        <button type="button" onclick="switchTab('inventory')" id="nav-inventory" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 hover:bg-slate-50 font-medium transition relative">
+          <span id="nav-low-stock-dot" class="hidden absolute top-1.5 right-6 w-2 h-2 rounded-full bg-rose-500"></span>
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+          </svg>
+          <span class="text-[11px]">재고·마진</span>
+        </button>
+
+        <button type="button" onclick="switchTab('settlement')" id="nav-settlement" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 hover:bg-slate-50 font-medium transition">
+          <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" />
+          </svg>
+          <span class="text-[11px]">수금·정산</span>
+        </button>
+      </div>
+    </nav>
+
+
+    <!-- ========================================================= -->
+    <!-- 모달 1: 음성 입력 시뮬레이션 (빠른 텍스트 파싱)           -->
+    <!-- ========================================================= -->
+    <div id="modal-voice" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+      <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold">🎤</span>
+            <div>
+              <h3 class="text-base font-bold text-slate-900">음성 메모 자동 채우기</h3>
+              <p class="text-[11px] text-slate-500">말한 문장을 분석해 드롭다운과 수량을 자동 선택합니다.</p>
+            </div>
+          </div>
+          <button onclick="closeModal('modal-voice')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
+        </div>
+
+        <!-- 원탭 예문 버튼 -->
+        <div class="space-y-1.5">
+          <span class="text-[11px] font-bold text-slate-500 block">예시 문장 원탭 테스트:</span>
+          <button type="button" onclick="setVoiceExample('삼교리 막국수 구정 핸드타올 R160 2박스 오늘 납품 완료')" class="w-full text-left text-xs bg-blue-50 hover:bg-blue-100 text-blue-900 p-2.5 rounded-xl border border-blue-200 font-medium transition">
+            "삼교리 막국수 구정 핸드타올 R160 2박스 오늘 납품 완료"
+          </button>
+          <button type="button" onclick="setVoiceExample('강릉농협 점보롤 300m 5박스 내일 납품 예정')" class="w-full text-left text-xs bg-slate-50 hover:bg-slate-100 text-slate-800 p-2.5 rounded-xl border border-slate-200 font-medium transition">
+            "강릉농협 점보롤 300m 5박스 내일 납품 예정"
+          </button>
+          <button type="button" onclick="setVoiceExample('한국빌딩 거품비누 6통 오늘 납품 완료 당일 수금')" class="w-full text-left text-xs bg-slate-50 hover:bg-slate-100 text-slate-800 p-2.5 rounded-xl border border-slate-200 font-medium transition">
+            "한국빌딩 거품비누 6통 오늘 납품 완료 당일 수금"
+          </button>
+        </div>
+
+        <!-- 직접 텍스트 입력 -->
+        <div>
+          <label class="text-xs font-bold text-slate-700 block mb-1">음성 인식 텍스트 입력</label>
+          <textarea id="voice-input-text" rows="2" class="w-full text-sm border border-slate-300 rounded-xl p-3 focus:outline-none focus:border-blue-600" placeholder="예: 삼교리 막국수 구정 핸드타올 R160 2박스 오늘 납품 완료"></textarea>
+        </div>
+
+        <button type="button" onclick="applyVoiceParsing()" class="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md transition">
+          분석해서 드롭다운에 적용하기
+        </button>
+      </div>
+    </div>
+
+
+    <!-- ========================================================= -->
+    <!-- 모달 2: 새 품목 마스터 추가                               -->
+    <!-- ========================================================= -->
+    <div id="modal-new-product" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+      <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">새 품목 마스터 등록</h3>
+          <button onclick="closeModal('modal-new-product')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
+        </div>
+        <p class="text-xs text-slate-500">마스터에는 품목·규격·입수만 등록하고, 매입단가는 '매입 등록' 탭에서 입력합니다.</p>
+
+        <div class="space-y-2.5">
+          <div>
+            <label class="text-xs font-semibold text-slate-600 block mb-1">카테고리</label>
+            <select id="new-prod-cat" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 bg-slate-50 font-semibold">
+              <option value="점보롤">점보롤</option>
+              <option value="핸드타올">핸드타올</option>
+              <option value="벌크·티슈">벌크·티슈</option>
+              <option value="두루마리">두루마리</option>
+              <option value="냅킨">냅킨</option>
+              <option value="세제·비누">세제·비누</option>
+              <option value="방향·기타">방향·기타</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-slate-600 block mb-1">표준 품목명 및 규격</label>
+            <input type="text" id="new-prod-name" placeholder="예: 크리넥스 핸드타올 F200 (20밴드)" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1">입수(박스당)</label>
+              <input type="number" id="new-prod-pack" value="1" min="1" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 text-center font-bold" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1">기준판매가</label>
+              <input type="number" id="new-prod-price" value="30000" step="500" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 text-right font-bold" />
+            </div>
+            <div>
+              <label class="text-xs font-semibold text-slate-600 block mb-1">안전재고</label>
+              <input type="number" id="new-prod-safety" value="3" min="0" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 text-center font-bold" />
+            </div>
+          </div>
+        </div>
+
+        <button type="button" onclick="saveNewProductMaster()" class="w-full py-3.5 rounded-2xl bg-slate-900 text-white font-bold text-sm">
+          마스터에 품목 추가
+        </button>
+      </div>
+    </div>
+
+
+    <!-- ========================================================= -->
+    <!-- 모달 3: 유한킴벌리 발주서 텍스트 생성/복사                -->
+    <!-- ========================================================= -->
+    <div id="modal-order-summary" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+      <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">유한킴벌리 발주 요청서</h3>
+          <button onclick="closeModal('modal-order-summary')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
+        </div>
+        <p class="text-xs text-slate-500">아래 내용을 복사해 유한킴벌리 담당자 카톡/문자로 바로 전송할 수 있습니다.</p>
+        <textarea id="order-summary-textarea" rows="8" readonly class="w-full text-xs font-mono bg-slate-50 border border-slate-300 rounded-2xl p-3 text-slate-800 leading-relaxed"></textarea>
+        <button type="button" onclick="copyOrderSummary()" class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm shadow-md">
+          발주서 텍스트 복사하기
+        </button>
+      </div>
+    </div>
+
+
+    <!-- ========================================================= -->
+    <!-- 모달 4: 부분 입금액 직접 입력                             -->
+    <!-- ========================================================= -->
+    <div id="modal-partial-pay" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+      <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">부분 입금액 입력</h3>
+          <button onclick="closeModal('modal-partial-pay')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
+        </div>
+        <div class="bg-slate-50 p-3 rounded-xl text-xs space-y-1">
+          <div>대상 거래처: <strong id="partial-cust-name" class="text-slate-900">-</strong></div>
+          <div>현재 미수금 잔액: <strong id="partial-cust-bal" class="text-rose-600">0원</strong></div>
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-700 block mb-1">실제 입금된 금액 (원)</label>
+          <input type="number" id="partial-pay-amount" step="1000" class="w-full text-lg font-bold text-right border-2 border-blue-300 rounded-xl px-3.5 py-3 focus:outline-none focus:border-blue-600" />
+        </div>
+        <button type="button" onclick="submitPartialPayment()" class="w-full py-3.5 rounded-2xl bg-emerald-600 text-white font-bold text-sm">
+          부분 입금 반영하기
+        </button>
+      </div>
+    </div>
+
+
+    <!-- ========================================================= -->
+    <!-- 모달 5: 샘플 데이터 초기화 확인                           -->
+    <!-- ========================================================= -->
+    <div id="modal-reset" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+        <h3 class="text-base font-bold text-slate-900">샘플 데이터로 초기화할까요?</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          브라우저에 저장된 테스트 전표를 지우고, 유한킴벌리 14개 주력 품목과 8개 거래처의 초기 샘플 상태로 되돌립니다.
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="closeModal('modal-reset')" class="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">취소</button>
+          <button type="button" onclick="confirmResetData()" class="py-3 rounded-xl bg-rose-600 text-white font-bold text-xs">초기화 실행</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 앱 데이터 모델 · 비즈니스 로직 · UI 렌더링 스크립트       -->
+  <!-- ========================================================= -->
+  <script>
+    const STORAGE_KEY = 'yk_wholesale_prototype_v1';
+
+    // 초기 샘플 데이터 (유한킴벌리 14개 주력 품목 + 8개 거래처 + 초기 원장)
+    function getInitialSeedData() {
+      const today = new Date().toISOString().slice(0, 10);
+
+      const products = [
+        { id: 'P01', code: '45321', category: '점보롤', name: '세이브 점보롤 250m(2겹) 16롤/박스', packQty: 16, unitLabel: '롤', avgCost: 42209, defaultPrice: 52000, defaultUnit: 'BOX', stockBox: 8.0, safetyStock: 3, aliases: ['점보롤250', '점보롤화장지'] },
+        { id: 'P02', code: '45327', category: '점보롤', name: '유한킴벌리 점보롤 300m_NEW 16롤/박스', packQty: 16, unitLabel: '롤', avgCost: 36542, defaultPrice: 50000, defaultUnit: 'BOX', stockBox: 0.0, safetyStock: 3, aliases: ['점보롤300', '점보롤 300'] },
+        { id: 'P03', code: '47273', category: '핸드타올', name: '크리넥스 드라이셀 R160* 6ea/box', packQty: 6, unitLabel: 'ea', avgCost: 31198, defaultPrice: 52000, defaultUnit: 'BOX', stockBox: 27.0, safetyStock: 5, aliases: ['R160', '슬림롤핸드타올', '핸드타올 R160'] },
+        { id: 'P04', code: '47263', category: '핸드타올', name: '크리넥스 드라이셀 R280* 6ea/box', packQty: 6, unitLabel: 'ea', avgCost: 58694, defaultPrice: 68000, defaultUnit: 'BOX', stockBox: 4.0, safetyStock: 3, aliases: ['R280', '핸드타올 R280'] },
+        { id: 'P05', code: '47222', category: '핸드타올', name: '크리넥스 드라이셀 F250* 250매*16밴드', packQty: 16, unitLabel: '밴드', avgCost: 36837, defaultPrice: 48000, defaultUnit: 'BOX', stockBox: 12.0, safetyStock: 4, aliases: ['F250', '멀티스카트핸드타올'] },
+        { id: 'P06', code: '45214', category: '벌크·티슈', name: '크리넥스 벌크팩 화장지 250매(2겹) 60팩', packQty: 60, unitLabel: '팩', avgCost: 66132, defaultPrice: 68000, defaultUnit: 'BOX', stockBox: 1.0, safetyStock: 3, aliases: ['벌크팩', '크리넥스벌크팩'] },
+        { id: 'P07', code: '4600261', category: '벌크·티슈', name: '크리넥스 미용티슈 250매 콤비 6백/PRO', packQty: 6, unitLabel: '백', avgCost: 46813, defaultPrice: 65000, defaultUnit: 'BOX', stockBox: 5.0, safetyStock: 2, aliases: ['미용티슈', '크리넥스250매'] },
+        { id: 'P08', code: '4517463', category: '두루마리', name: '크리넥스 뉴 두루마리 40m(2겹) 24롤*3팩', packQty: 3, unitLabel: '팩', avgCost: 41283, defaultPrice: 66000, defaultUnit: 'BOX', stockBox: 6.0, safetyStock: 3, aliases: ['두루마리40m', '크리넥스화장지'] },
+        { id: 'P09', code: '45178', category: '두루마리', name: '크리넥스 데코&소프트 30m 24롤*3팩', packQty: 3, unitLabel: '팩', avgCost: 64472, defaultPrice: 22000, defaultUnit: 'EA', stockBox: 2.0, safetyStock: 3, aliases: ['데코소프트', '단팩화장지'] },
+        { id: 'P10', code: '5315161', category: '냅킨', name: '크리넥스 냅킨 스탠다드 180매 40밴드', packQty: 40, unitLabel: '밴드', avgCost: 17600, defaultPrice: 22000, defaultUnit: 'BOX', stockBox: 10.0, safetyStock: 3, aliases: ['냅킨세이브', '냅킨180'] },
+        { id: 'P11', code: '5311968', category: '냅킨', name: 'KLX 냅킨 스탠다드 200매 60밴드', packQty: 60, unitLabel: '밴드', avgCost: 42702, defaultPrice: 52000, defaultUnit: 'BOX', stockBox: 4.0, safetyStock: 2, aliases: ['KLX냅킨', '냅킨200'] },
+        { id: 'P12', code: '56712', category: '세제·비누', name: '크리넥스 럭셔리 폼 솝 1000ml 6통/박스', packQty: 6, unitLabel: '통', avgCost: 79860, defaultPrice: 20000, defaultUnit: 'EA', stockBox: 5.0, safetyStock: 2, aliases: ['거품비누', '폼솝'] },
+        { id: 'P13', code: '56605', category: '세제·비누', name: '스카트 핑크 로션 스킨 클렌저 4L 4통/박스', packQty: 4, unitLabel: '통', avgCost: 50261, defaultPrice: 22000, defaultUnit: 'EA', stockBox: 3.0, safetyStock: 2, aliases: ['로션솝', '핑크로션'] },
+        { id: 'P14', code: '56381', category: '방향·기타', name: '크리넥스 순수 방향제 초록풀잎 6개/박스', packQty: 6, unitLabel: '개', avgCost: 61710, defaultPrice: 15000, defaultUnit: 'EA', stockBox: 2.0, safetyStock: 2, aliases: ['순수방향제', '방향제'] }
+      ];
+
+      const customers = [
+        { id: 'C01', name: '삼교리막국수 구정', paymentTerms: '매월 5일 (12/05)', receivable: 113000 },
+        { id: 'C02', name: '강릉농협', paymentTerms: '매월 말일', receivable: 420000 },
+        { id: 'C03', name: '한국토지주택공사 2층', paymentTerms: '납품후 30일', receivable: 876000 },
+        { id: 'C04', name: '강릉중앙교회', paymentTerms: '매월 말일', receivable: 776000 },
+        { id: 'C05', name: '한국빌딩', paymentTerms: '납품후 3일', receivable: 216000 },
+        { id: 'C06', name: '만석닭강정', paymentTerms: '매월 15일', receivable: 348000 },
+        { id: 'C07', name: '주문진통합보건지소', paymentTerms: '납품후 30일', receivable: 544000 },
+        { id: 'C08', name: '돈우마을', paymentTerms: '당일수금', receivable: 0 }
+      ];
+
+      const transactions = [
+        {
+          id: 'TX-1001',
+          type: 'PURCHASE',
+          date: today,
+          partyName: '유한킴벌리',
+          summary: '크리넥스 드라이셀 R160* 6ea/box 외 2건 초기입고',
+          amount: 2450000,
+          cost: 2450000,
+          margin: 0,
+          status: 'COMPLETED',
+          paid: true
+        },
+        {
+          id: 'TX-1002',
+          type: 'DELIVERY',
+          date: today,
+          customerId: 'C03',
+          partyName: '한국토지주택공사 2층',
+          summary: '크리넥스 드라이셀 R160* 10박스 외',
+          amount: 876000,
+          cost: 530000,
+          margin: 346000,
+          status: 'COMPLETED',
+          paid: false
+        },
+        {
+          id: 'TX-1003',
+          type: 'DELIVERY',
+          date: today,
+          customerId: 'C02',
+          partyName: '강릉농협',
+          summary: '유한킴벌리 점보롤 300m_NEW 4박스',
+          amount: 200000,
+          cost: 146168,
+          margin: 53832,
+          status: 'PLANNED',
+          paid: false,
+          items: [
+            { productId: 'P02', productName: '유한킴벌리 점보롤 300m_NEW 16롤/박스', qty: 4, unitType: 'BOX', boxEquivalent: 4, unitPrice: 50000, lineSales: 200000, lineCost: 146168, lineMargin: 53832 }
+          ]
+        }
+      ];
+
+      return {
+        products,
+        customers,
+        transactions,
+        totalCollectedCash: 749000
+      };
+    }
+
+    // 전역 상태
+    let appState = loadState();
+    let deliveryCart = [];
+    let currentInvFilter = 'ALL';
+    let checkedOrderProductIds = new Set(['P02', 'P06']); // 기본 부족 품목 미리 체크
+    let selectedReceivableCustIds = new Set();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          return JSON.parse(raw);
+        }
+      } catch (e) {
+        console.error('로컬스토리지 로드 실패:', e);
+      }
+      const seed = getInitialSeedData();
+      saveState(seed);
+      return seed;
+    }
+
+    function saveState(state = appState) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.error('로컬스토리지 저장 실패:', e);
+      }
+    }
+
+    // 숫자 포맷 유틸
+    function fmtWon(num) {
+      return Math.round(num).toLocaleString('ko-KR') + '원';
+    }
+
+    function fmtBox(boxVal) {
+      const rounded = Math.round(boxVal * 10) / 10;
+      return Number.isInteger(rounded) ? `${rounded}박스` : `${rounded.toFixed(1)}박스`;
+    }
+
+    // 토스트 알림 표시
+    let toastTimer = null;
+    function showToast(msg, isWarning = false) {
+      const container = document.getElementById('toast-container');
+      const icon = document.getElementById('toast-icon');
+      const text = document.getElementById('toast-msg');
+      icon.textContent = isWarning ? '⚠️' : '✓';
+      icon.className = isWarning ? 'text-amber-400 text-base' : 'text-emerald-400 text-base';
+      text.textContent = msg;
+
+      container.classList.remove('opacity-0', '-translate-y-2');
+      container.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        container.classList.remove('opacity-100', 'translate-y-0');
+        container.classList.add('opacity-0', '-translate-y-2');
+      }, 2600);
+    }
+
+    // 모달 제어
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // 하단 4개 탭 전환
+    function switchTab(tabName) {
+      const tabs = ['delivery', 'purchase', 'inventory', 'settlement'];
+      tabs.forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (t === tabName) {
+          sec.classList.remove('hidden');
+          nav.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-blue-600 bg-blue-50 font-bold transition';
+        } else {
+          sec.classList.add('hidden');
+          nav.className = 'flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 hover:bg-slate-50 font-medium transition';
+        }
+      });
+
+      if (tabName === 'delivery') renderDeliveryTab();
+      if (tabName === 'purchase') renderPurchaseTab();
+      if (tabName === 'inventory') renderInventoryTab();
+      if (tabName === 'settlement') renderSettlementTab();
+      updateLowStockBadge();
+    }
+
+    function updateLowStockBadge() {
+      const hasLow = appState.products.some(p => p.stockBox <= p.safetyStock);
+      const dot = document.getElementById('nav-low-stock-dot');
+      if (hasLow) dot.classList.remove('hidden');
+      else dot.classList.add('hidden');
+    }
+
+    // =========================================================
+    // 탭 1: 납품 입력 로직
+    // =========================================================
+    function renderDeliveryTab() {
+      const dateInput = document.getElementById('del-date');
+      if (!dateInput.value) {
+        dateInput.value = new Date().toISOString().slice(0, 10);
+      }
+      renderCustomerDropdown();
+      renderRecentCustomerChips();
+      renderDeliveryCategoryDropdown();
+      updateDeliveryPreview();
+    }
+
+    function renderCustomerDropdown(keyword = '') {
+      const select = document.getElementById('del-customer-select');
+      const prevVal = select.value;
+      const filtered = appState.customers.filter(c =>
+        c.name.toLowerCase().includes(keyword.trim().toLowerCase())
+      );
+
+      select.innerHTML = '';
+      if (filtered.length === 0) {
+        const opt = document.createElement('option');
+        opt.value = '';
+        opt.textContent = '검색 결과 없음';
+        select.appendChild(opt);
+      } else {
+        filtered.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = `${c.name}${c.receivable > 0 ? ` (미수 ${c.receivable.toLocaleString()}원)` : ''}`;
+          select.appendChild(opt);
+        });
+        if (prevVal && filtered.some(c => c.id === prevVal)) {
+          select.value = prevVal;
+        }
+      }
+      onDeliveryCustomerChange();
+    }
+
+    function filterCustomerDropdown() {
+      const kw = document.getElementById('del-customer-search').value;
+      renderCustomerDropdown(kw);
+    }
+
+    function renderRecentCustomerChips() {
+      const container = document.getElementById('recent-customer-chips');
+      container.innerHTML = '';
+      appState.customers.forEach(c => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'shrink-0 text-xs bg-slate-100 hover:bg-blue-100 active:bg-blue-200 text-slate-700 font-semibold px-3 py-1.5 rounded-full border border-slate-200 transition';
+        btn.textContent = c.name;
+        btn.onclick = () => {
+          document.getElementById('del-customer-search').value = '';
+          renderCustomerDropdown('');
+          document.getElementById('del-customer-select').value = c.id;
+          onDeliveryCustomerChange();
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    function onDeliveryCustomerChange() {
+      const custId = document.getElementById('del-customer-select').value;
+      const cust = appState.customers.find(c => c.id === custId);
+      if (!cust) return;
+
+      document.getElementById('del-cust-receivable').textContent = fmtWon(cust.receivable);
+      document.getElementById('del-cust-terms').textContent = cust.paymentTerms;
+
+      // 당일수금 거래처면 체크박스 자동 제안
+      const paidChk = document.getElementById('del-check-paid');
+      paidChk.checked = cust.paymentTerms.includes('당일');
+    }
+
+    function renderDeliveryCategoryDropdown() {
+      const categories = [...new Set(appState.products.map(p => p.category))];
+      const catSelect = document.getElementById('del-category-select');
+      const prevCat = catSelect.value;
+
+      catSelect.innerHTML = '';
+      categories.forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        catSelect.appendChild(opt);
+      });
+
+      if (prevCat && categories.includes(prevCat)) {
+        catSelect.value = prevCat;
+      }
+      onDeliveryCategoryChange();
+    }
+
+    function onDeliveryCategoryChange() {
+      const selectedCat = document.getElementById('del-category-select').value;
+      const prodSelect = document.getElementById('del-product-select');
+      const productsInCat = appState.products.filter(p => p.category === selectedCat);
+
+      prodSelect.innerHTML = '';
+      productsInCat.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.name} (재고 ${fmtBox(p.stockBox)})`;
+        prodSelect.appendChild(opt);
+      });
+      onDeliveryProductChange();
+    }
+
+    function onDeliveryProductChange() {
+      const prodId = document.getElementById('del-product-select').value;
+      const prod = appState.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      const unitSelect = document.getElementById('del-unit-type');
+      unitSelect.value = prod.defaultUnit || 'BOX';
+      document.getElementById('del-unit-price').value = prod.defaultPrice;
+      document.getElementById('del-qty').value = 1;
+
+      const stockHint = document.getElementById('del-product-stock-hint');
+      stockHint.textContent = `현재고: ${fmtBox(prod.stockBox)} (${Math.round(prod.stockBox * prod.packQty)}${prod.unitLabel})`;
+      if (prod.stockBox <= prod.safetyStock) {
+        stockHint.className = 'text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-1 rounded-lg';
+      } else {
+        stockHint.className = 'text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-lg';
+      }
+
+      document.getElementById('del-pack-info').textContent = `박스당 ${prod.packQty}${prod.unitLabel}`;
+      const unitCost = prod.defaultUnit === 'EA' ? Math.round(prod.avgCost / prod.packQty) : prod.avgCost;
+      document.getElementById('del-cost-info').textContent = `${fmtWon(unitCost)} / ${prod.defaultUnit === 'EA' ? prod.unitLabel : '박스'}`;
+
+      updateDeliveryPreview();
+    }
+
+    function onDeliveryUnitChange() {
+      const prodId = document.getElementById('del-product-select').value;
+      const prod = appState.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      const unitType = document.getElementById('del-unit-type').value;
+      const priceInput = document.getElementById('del-unit-price');
+      if (unitType === 'EA') {
+        priceInput.value = Math.round(prod.avgCost / prod.packQty * 1.35 / 100) * 100;
+        document.getElementById('del-cost-info').textContent = `${fmtWon(prod.avgCost / prod.packQty)} / ${prod.unitLabel}`;
+      } else {
+        priceInput.value = prod.defaultUnit === 'BOX' ? prod.defaultPrice : prod.defaultPrice * prod.packQty;
+        document.getElementById('del-cost-info').textContent = `${fmtWon(prod.avgCost)} / 박스`;
+      }
+      updateDeliveryPreview();
+    }
+
+    function buildCurrentLineItem() {
+      const prodId = document.getElementById('del-product-select').value;
+      const prod = appState.products.find(p => p.id === prodId);
+      if (!prod) return null;
+
+      const qty = Math.max(1, Number(document.getElementById('del-qty').value) || 1);
+      const unitType = document.getElementById('del-unit-type').value;
+      const unitPrice = Math.max(0, Number(document.getElementById('del-unit-price').value) || 0);
+
+      const boxEquivalent = unitType === 'BOX' ? qty : (qty / prod.packQty);
+      const lineSales = qty * unitPrice;
+      const lineCost = Math.round(boxEquivalent * prod.avgCost);
+      const lineMargin = lineSales - lineCost;
+
+      return {
+        productId: prod.id,
+        productName: prod.name,
+        qty,
+        unitType,
+        unitLabel: unitType === 'BOX' ? '박스' : prod.unitLabel,
+        boxEquivalent,
+        unitPrice,
+        lineSales,
+        lineCost,
+        lineMargin
+      };
+    }
+
+    function addDeliveryCartItem() {
+      const item = buildCurrentLineItem();
+      if (!item) return;
+      deliveryCart.push(item);
+      renderDeliveryCart();
+      updateDeliveryPreview();
+      showToast(`${item.productName.split(' ')[0]} ${item.qty}${item.unitLabel} 추가됨`);
+    }
+
+    function removeDeliveryCartItem(idx) {
+      deliveryCart.splice(idx, 1);
+      renderDeliveryCart();
+      updateDeliveryPreview();
+    }
+
+    function clearDeliveryCart() {
+      deliveryCart = [];
+      renderDeliveryCart();
+      updateDeliveryPreview();
+    }
+
+    function renderDeliveryCart() {
+      const container = document.getElementById('del-cart-container');
+      const list = document.getElementById('del-cart-list');
+      const countEl = document.getElementById('del-cart-count');
+
+      if (deliveryCart.length === 0) {
+        container.classList.add('hidden');
+        return;
+      }
+      container.classList.remove('hidden');
+      countEl.textContent = deliveryCart.length;
+      list.innerHTML = '';
+
+      deliveryCart.forEach((item, idx) => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between bg-blue-50/70 border border-blue-200 rounded-xl px-3 py-2 text-xs';
+        div.innerHTML = `
+          <div class="pr-2">
+            <div class="font-bold text-slate-800">${item.productName}</div>
+            <div class="text-slate-500">${item.qty}${item.unitLabel} × ${item.unitPrice.toLocaleString()}원 = <strong class="text-slate-900">${fmtWon(item.lineSales)}</strong></div>
+          </div>
+          <button type="button" onclick="removeDeliveryCartItem(${idx})" class="text-rose-500 font-bold px-2 py-1 rounded-lg hover:bg-rose-100">삭제</button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function updateDeliveryPreview() {
+      const items = deliveryCart.length > 0 ? deliveryCart : (buildCurrentLineItem() ? [buildCurrentLineItem()] : []);
+      const totalSales = items.reduce((acc, it) => acc + it.lineSales, 0);
+      const totalMargin = items.reduce((acc, it) => acc + it.lineMargin, 0);
+      const marginRate = totalSales > 0 ? (totalMargin / totalSales) * 100 : 0;
+
+      document.getElementById('del-total-sales').textContent = fmtWon(totalSales);
+      const marginEl = document.getElementById('del-total-margin');
+      marginEl.textContent = `${fmtWon(totalMargin)} (${marginRate.toFixed(1)}%)`;
+
+      const badge = document.getElementById('del-margin-badge');
+      if (totalMargin < 0) {
+        marginEl.className = 'text-base font-bold text-rose-400';
+        badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/30 text-rose-200';
+        badge.textContent = '⚠️ 역마진 경고';
+      } else if (marginRate < 10) {
+        marginEl.className = 'text-base font-bold text-amber-300';
+        badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/30 text-amber-200';
+        badge.textContent = '주의: 10% 미만 저마진';
+      } else {
+        marginEl.className = 'text-base font-bold text-emerald-400';
+        badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
+        badge.textContent = '정상 마진';
+      }
+    }
+
+    function onDeliveryCheckboxChange() {
+      const isCompleted = document.getElementById('del-check-completed').checked;
+      const paidChk = document.getElementById('del-check-paid');
+      const paidLabel = document.getElementById('del-paid-label');
+      if (!isCompleted) {
+        paidChk.checked = false;
+        paidChk.disabled = true;
+        paidLabel.classList.add('opacity-50');
+      } else {
+        paidChk.disabled = false;
+        paidLabel.classList.remove('opacity-50');
+      }
+    }
+
+    function submitDelivery() {
+      const custId = document.getElementById('del-customer-select').value;
+      const cust = appState.customers.find(c => c.id === custId);
+      if (!cust) {
+        showToast('거래처를 먼저 선택해 주세요.', true);
+        return;
+      }
+
+      const items = deliveryCart.length > 0 ? [...deliveryCart] : (buildCurrentLineItem() ? [buildCurrentLineItem()] : []);
+      if (items.length === 0) return;
+
+      const isCompleted = document.getElementById('del-check-completed').checked;
+      const isPaid = isCompleted && document.getElementById('del-check-paid').checked;
+      const date = document.getElementById('del-date').value || new Date().toISOString().slice(0, 10);
+
+      const totalSales = items.reduce((s, i) => s + i.lineSales, 0);
+      const totalCost = items.reduce((s, i) => s + i.lineCost, 0);
+      const totalMargin = totalSales - totalCost;
+
+      // 납품 완료 시 실재고 차감 및 미수금/수금액 반영
+      if (isCompleted) {
+        items.forEach(it => {
+          const prod = appState.products.find(p => p.id === it.productId);
+          if (prod) {
+            prod.stockBox = Math.max(0, Math.round((prod.stockBox - it.boxEquivalent) * 100) / 100);
+          }
+        });
+
+        if (isPaid) {
+          appState.totalCollectedCash += totalSales;
+        } else {
+          cust.receivable += totalSales;
+        }
+      }
+
+      const summaryText = items.length === 1
+        ? `${items[0].productName} ${items[0].qty}${items[0].unitLabel}`
+        : `${items[0].productName} 외 ${items.length - 1}건`;
+
+      appState.transactions.unshift({
+        id: 'TX-' + Date.now().toString().slice(-5),
+        type: 'DELIVERY',
+        date,
+        customerId: cust.id,
+        partyName: cust.name,
+        summary: summaryText,
+        amount: totalSales,
+        cost: totalCost,
+        margin: totalMargin,
+        status: isCompleted ? 'COMPLETED' : 'PLANNED',
+        paid: isPaid,
+        items
+      });
+
+      saveState();
+      clearDeliveryCart();
+      renderDeliveryTab();
+      updateLowStockBadge();
+
+      if (isCompleted) {
+        showToast(`${cust.name} 납품 완료 저장 (재고 차감 · ${isPaid ? '수금완료' : '미수금반영'})`);
+      } else {
+        showToast(`${cust.name} 납품 예정으로 등록되었습니다.`);
+      }
+    }
+
+    // =========================================================
+    // 음성 입력 시뮬레이션 (빠른 텍스트 파싱)
+    // =========================================================
+    function openVoiceModal() {
+      openModal('modal-voice');
+    }
+
+    function setVoiceExample(text) {
+      document.getElementById('voice-input-text').value = text;
+    }
+
+    function applyVoiceParsing() {
+      const text = document.getElementById('voice-input-text').value.trim();
+      if (!text) {
+        showToast('분석할 문장을 입력하거나 예시를 눌러주세요.', true);
+        return;
+      }
+
+      const normalized = text.replace(/\s+/g, '');
+
+      // 1. 거래처 매칭
+      const matchedCust = appState.customers.find(c => {
+        const cNorm = c.name.replace(/\s+/g, '');
+        return normalized.includes(cNorm) || normalized.includes(cNorm.slice(0, 4));
+      });
+      if (matchedCust) {
+        document.getElementById('del-customer-search').value = '';
+        renderCustomerDropdown('');
+        document.getElementById('del-customer-select').value = matchedCust.id;
+        onDeliveryCustomerChange();
+      }
+
+      // 2. 품목 매칭 (코드, 이름 키워드, aliases)
+      const matchedProd = appState.products.find(p => {
+        if (normalized.includes(p.code)) return true;
+        if (p.aliases && p.aliases.some(a => normalized.includes(a.replace(/\s+/g, '')))) return true;
+        return false;
+      });
+
+      if (matchedProd) {
+        document.getElementById('del-category-select').value = matchedProd.category;
+        onDeliveryCategoryChange();
+        document.getElementById('del-product-select').value = matchedProd.id;
+        onDeliveryProductChange();
+      }
+
+      // 3. 수량 및 단위 추출
+      const qtyMatch = text.match(/(\d+)\s*(박스|box|통|팩|개)/i);
+      if (qtyMatch) {
+        const parsedQty = parseInt(qtyMatch[1], 10);
+        const unitWord = qtyMatch[2];
+        document.getElementById('del-qty').value = parsedQty;
+        if (['통', '팩', '개'].includes(unitWord)) {
+          document.getElementById('del-unit-type').value = 'EA';
+          onDeliveryUnitChange();
+        } else {
+          document.getElementById('del-unit-type').value = 'BOX';
+          onDeliveryUnitChange();
+        }
+      }
+
+      // 4. 납품 예정 / 완료 / 수금 상태 추출
+      const completedChk = document.getElementById('del-check-completed');
+      const paidChk = document.getElementById('del-check-paid');
+      if (normalized.includes('예정')) {
+        completedChk.checked = false;
+      } else {
+        completedChk.checked = true;
+      }
+      onDeliveryCheckboxChange();
+
+      if (normalized.includes('당일수금') || normalized.includes('수금완료') || normalized.includes('현금')) {
+        paidChk.checked = true;
+      }
+
+      updateDeliveryPreview();
+      closeModal('modal-voice');
+      showToast('음성 메모 내용을 드롭다운에 자동 입력했습니다!');
+    }
+
+    // =========================================================
+    // 탭 2: 매입(입고) 등록 로직
+    // =========================================================
+    function renderPurchaseTab() {
+      const dateInput = document.getElementById('pur-date');
+      if (!dateInput.value) {
+        dateInput.value = new Date().toISOString().slice(0, 10);
+      }
+
+      const categories = [...new Set(appState.products.map(p => p.category))];
+      const catSelect = document.getElementById('pur-category-select');
+      const prevCat = catSelect.value;
+
+      catSelect.innerHTML = '';
+      categories.forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        catSelect.appendChild(opt);
+      });
+      if (prevCat && categories.includes(prevCat)) catSelect.value = prevCat;
+
+      onPurchaseCategoryChange();
+      renderPurchaseHistory();
+    }
+
+    function onPurchaseCategoryChange() {
+      const cat = document.getElementById('pur-category-select').value;
+      const prodSelect = document.getElementById('pur-product-select');
+      const prods = appState.products.filter(p => p.category === cat);
+
+      prodSelect.innerHTML = '';
+      prods.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.name} (현재고 ${fmtBox(p.stockBox)})`;
+        prodSelect.appendChild(opt);
+      });
+      onPurchaseProductChange();
+    }
+
+    function onPurchaseProductChange() {
+      const prodId = document.getElementById('pur-product-select').value;
+      const prod = appState.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      const qty = Math.max(1, Number(document.getElementById('pur-qty').value) || 10);
+      document.getElementById('pur-total-amount').value = prod.avgCost * qty;
+      updatePurchasePreview();
+    }
+
+    function updatePurchasePreview() {
+      const prodId = document.getElementById('pur-product-select').value;
+      const prod = appState.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      const qty = Math.max(1, Number(document.getElementById('pur-qty').value) || 1);
+      const rawAmount = Math.max(0, Number(document.getElementById('pur-total-amount').value) || 0);
+      const vatIncluded = document.getElementById('pur-vat-included').checked;
+
+      const totalAmountVat = vatIncluded ? rawAmount : Math.round(rawAmount * 1.1);
+      const unitCostVat = Math.round(totalAmountVat / qty);
+
+      // 이동평균원가 계산: (기존재고 * 기존원가 + 신규매입금액) / (기존재고 + 신규수량)
+      const oldTotalVal = prod.stockBox * prod.avgCost;
+      const newTotalStock = prod.stockBox + qty;
+      const newAvgCost = newTotalStock > 0 ? Math.round((oldTotalVal + totalAmountVat) / newTotalStock) : unitCostVat;
+
+      document.getElementById('pur-unit-cost-preview').textContent = fmtWon(unitCostVat);
+      document.getElementById('pur-current-info').textContent = `${fmtBox(prod.stockBox)} / ${fmtWon(prod.avgCost)}`;
+      document.getElementById('pur-new-avg-cost').textContent = `${fmtWon(newAvgCost)} (입고 후 ${fmtBox(newTotalStock)})`;
+    }
+
+    function submitPurchase() {
+      const prodId = document.getElementById('pur-product-select').value;
+      const prod = appState.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      const isConfirmed = document.getElementById('pur-check-confirm').checked;
+      if (!isConfirmed) {
+        showToast('입고 확정 체크박스를 선택해 주세요.', true);
+        return;
+      }
+
+      const qty = Math.max(1, Number(document.getElementById('pur-qty').value) || 1);
+      const rawAmount = Math.max(0, Number(document.getElementById('pur-total-amount').value) || 0);
+      const vatIncluded = document.getElementById('pur-vat-included').checked;
+      const date = document.getElementById('pur-date').value || new Date().toISOString().slice(0, 10);
+      const supplier = document.getElementById('pur-supplier').value.trim() || '유한킴벌리';
+
+      const totalAmountVat = vatIncluded ? rawAmount : Math.round(rawAmount * 1.1);
+      const oldTotalVal = prod.stockBox * prod.avgCost;
+      const newTotalStock = Math.round((prod.stockBox + qty) * 100) / 100;
+      const newAvgCost = newTotalStock > 0 ? Math.round((oldTotalVal + totalAmountVat) / newTotalStock) : Math.round(totalAmountVat / qty);
+
+      prod.stockBox = newTotalStock;
+      prod.avgCost = newAvgCost;
+
+      appState.transactions.unshift({
+        id: 'TX-' + Date.now().toString().slice(-5),
+        type: 'PURCHASE',
+        date,
+        partyName: supplier,
+        summary: `${prod.name} ${qty}박스 입고`,
+        amount: totalAmountVat,
+        cost: totalAmountVat,
+        margin: 0,
+        status: 'COMPLETED',
+        paid: true
+      });
+
+      saveState();
+      renderPurchaseTab();
+      updateLowStockBadge();
+      showToast(`${prod.name.split(' ')[0]} ${qty}박스 입고 완료 · 원가 갱신됨`);
+    }
+
+    function renderPurchaseHistory() {
+      const list = document.getElementById('pur-history-list');
+      const purchases = appState.transactions.filter(t => t.type === 'PURCHASE').slice(0, 5);
+      list.innerHTML = '';
+
+      if (purchases.length === 0) {
+        list.innerHTML = '<p class="text-slate-400 text-center py-3">매입 내역이 없습니다.</p>';
+        return;
+      }
+
+      purchases.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100';
+        div.innerHTML = `
+          <div>
+            <span class="text-[11px] text-slate-400">${p.date} · ${p.partyName}</span>
+            <div class="font-bold text-slate-800">${p.summary}</div>
+          </div>
+          <strong class="text-indigo-700 shrink-0 ml-2">${fmtWon(p.amount)}</strong>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    // =========================================================
+    // 탭 3: 재고 · 마진 현황 로직
+    // =========================================================
+    function setInventoryFilter(filter) {
+      currentInvFilter = filter;
+      ['ALL', 'LOW_STOCK', 'LOW_MARGIN'].forEach(f => {
+        const btn = document.getElementById(`inv-filter-${f}`);
+        if (f === filter) {
+          btn.className = 'py-2 text-xs font-bold rounded-xl bg-white text-slate-900 shadow-sm transition';
+        } else {
+          btn.className = 'py-2 text-xs font-bold rounded-xl text-slate-600 transition';
+        }
+      });
+      renderInventoryTab();
+    }
+
+    function calcProductMarginInfo(p) {
+      const boxSellPrice = p.defaultUnit === 'EA' ? p.defaultPrice * p.packQty : p.defaultPrice;
+      const boxMargin = boxSellPrice - p.avgCost;
+      const marginRate = boxSellPrice > 0 ? (boxMargin / boxSellPrice) * 100 : 0;
+      return { boxSellPrice, boxMargin, marginRate };
+    }
+
+    function renderInventoryTab() {
+      const container = document.getElementById('inventory-card-list');
+      container.innerHTML = '';
+
+      const filtered = appState.products.filter(p => {
+        const { marginRate } = calcProductMarginInfo(p);
+        if (currentInvFilter === 'LOW_STOCK') return p.stockBox <= p.safetyStock;
+        if (currentInvFilter === 'LOW_MARGIN') return marginRate < 12;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="bg-white p-8 rounded-2xl text-center text-xs text-slate-400 border border-slate-200">해당 조건의 품목이 없습니다.</div>';
+      }
+
+      filtered.forEach(p => {
+        const { boxSellPrice, boxMargin, marginRate } = calcProductMarginInfo(p);
+        const isLowStock = p.stockBox <= p.safetyStock;
+        const isLowMargin = marginRate < 12;
+        const isChecked = checkedOrderProductIds.has(p.id);
+
+        const cardBorder = isLowStock
+          ? 'border-rose-300 bg-rose-50/30'
+          : isLowMargin
+          ? 'border-amber-300 bg-amber-50/30'
+          : 'border-slate-200 bg-white';
+
+        const card = document.createElement('div');
+        card.className = `p-3.5 rounded-2xl border shadow-sm transition ${cardBorder}`;
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-1 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-200/80 text-slate-700">${p.category}</span>
+                <span class="text-[10px] text-slate-400">코드 ${p.code}</span>
+                ${isLowStock ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-600 text-white">재고부족 · 발주필요</span>' : ''}
+                ${isLowMargin ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500 text-slate-950">저마진 주의</span>' : ''}
+              </div>
+              <h4 class="text-sm font-bold text-slate-900 leading-snug">${p.name}</h4>
+            </div>
+            <label class="flex items-center gap-1.5 bg-white border border-slate-300 px-2.5 py-1.5 rounded-xl cursor-pointer select-none shrink-0">
+              <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleOrderCheck('${p.id}')" class="w-4 h-4 accent-amber-500 rounded" />
+              <span class="text-[11px] font-bold text-slate-700">발주</span>
+            </label>
+          </div>
+
+          <div class="mt-2.5 pt-2.5 border-t border-slate-200/70 grid grid-cols-3 gap-2 text-xs">
+            <div>
+              <span class="text-[10px] text-slate-400 block">현재고 (안전 ${p.safetyStock})</span>
+              <strong class="${isLowStock ? 'text-rose-600' : 'text-slate-900'}">${fmtBox(p.stockBox)}</strong>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-400 block">원가 → 기준판매</span>
+              <span class="font-semibold text-slate-700">${Math.round(p.avgCost/1000)}천 → ${Math.round(boxSellPrice/1000)}천</span>
+            </div>
+            <div class="text-right">
+              <span class="text-[10px] text-slate-400 block">예상마진 (율)</span>
+              <strong class="${boxMargin < 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmtWon(boxMargin)} (${marginRate.toFixed(1)}%)</strong>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      document.getElementById('order-checked-count').textContent = checkedOrderProductIds.size;
+    }
+
+    function toggleOrderCheck(prodId) {
+      if (checkedOrderProductIds.has(prodId)) {
+        checkedOrderProductIds.delete(prodId);
+      } else {
+        checkedOrderProductIds.add(prodId);
+      }
+      document.getElementById('order-checked-count').textContent = checkedOrderProductIds.size;
+    }
+
+    function openNewProductModal() {
+      openModal('modal-new-product');
+    }
+
+    function saveNewProductMaster() {
+      const cat = document.getElementById('new-prod-cat').value;
+      const name = document.getElementById('new-prod-name').value.trim();
+      const packQty = Math.max(1, Number(document.getElementById('new-prod-pack').value) || 1);
+      const defaultPrice = Math.max(0, Number(document.getElementById('new-prod-price').value) || 0);
+      const safetyStock = Math.max(0, Number(document.getElementById('new-prod-safety').value) || 3);
+
+      if (!name) {
+        showToast('품목명과 규격을 입력해 주세요.', true);
+        return;
+      }
+
+      const newProd = {
+        id: 'P' + Date.now().toString().slice(-4),
+        code: 'NEW',
+        category: cat,
+        name,
+        packQty,
+        unitLabel: '개',
+        avgCost: Math.round(defaultPrice * 0.7),
+        defaultPrice,
+        defaultUnit: 'BOX',
+        stockBox: 0,
+        safetyStock,
+        aliases: [name]
+      };
+
+      appState.products.push(newProd);
+      saveState();
+      closeModal('modal-new-product');
+      document.getElementById('new-prod-name').value = '';
+      renderInventoryTab();
+      updateLowStockBadge();
+      showToast('새 품목이 마스터에 추가되었습니다. 매입 탭에서 입고를 등록하세요.');
+    }
+
+    function openOrderSummaryModal() {
+      const selectedProds = appState.products.filter(p => checkedOrderProductIds.has(p.id));
+      if (selectedProds.length === 0) {
+        showToast('발주할 품목의 체크박스를 먼저 선택해 주세요.', true);
+        return;
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      let lines = [`[유한킴벌리 발주 요청 - ${today}]`, '------------------------------'];
+      selectedProds.forEach((p, idx) => {
+        const recQty = Math.max(5, (p.safetyStock + 5) - Math.floor(p.stockBox));
+        lines.push(`${idx + 1}. [${p.code}] ${p.name} : ${recQty}박스 (현재고 ${fmtBox(p.stockBox)})`);
+      });
+      lines.push('------------------------------');
+      lines.push('확인 후 입고 예정일 회신 부탁드립니다.');
+
+      document.getElementById('order-summary-textarea').value = lines.join('\n');
+      openModal('modal-order-summary');
+    }
+
+    function copyOrderSummary() {
+      const textarea = document.getElementById('order-summary-textarea');
+      textarea.select();
+      textarea.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('발주서 텍스트가 클립보드에 복사되었습니다!');
+        closeModal('modal-order-summary');
+      } catch (e) {
+        showToast('텍스트를 길게 눌러 복사해 주세요.', true);
+      }
+    }
+
+    // =========================================================
+    // 탭 4: 수금 · 주간 정산 로직
+    // =========================================================
+    function setSettlementSubTab(sub) {
+      const recView = document.getElementById('settlement-receivable-view');
+      const wkView = document.getElementById('settlement-weekly-view');
+      const btnRec = document.getElementById('set-sub-RECEIVABLE');
+      const btnWk = document.getElementById('set-sub-WEEKLY');
+
+      if (sub === 'RECEIVABLE') {
+        recView.classList.remove('hidden');
+        wkView.classList.add('hidden');
+        btnRec.className = 'py-2.5 text-xs font-bold rounded-xl bg-white text-slate-900 shadow-sm transition';
+        btnWk.className = 'py-2.5 text-xs font-bold rounded-xl text-slate-600 transition';
+      } else {
+        recView.classList.add('hidden');
+        wkView.classList.remove('hidden');
+        btnWk.className = 'py-2.5 text-xs font-bold rounded-xl bg-white text-slate-900 shadow-sm transition';
+        btnRec.className = 'py-2.5 text-xs font-bold rounded-xl text-slate-600 transition';
+      }
+      renderSettlementTab();
+    }
+
+    function renderSettlementTab() {
+      const totalRec = appState.customers.reduce((s, c) => s + c.receivable, 0);
+      document.getElementById('set-total-receivable').textContent = fmtWon(totalRec);
+      document.getElementById('set-total-collected').textContent = fmtWon(appState.totalCollectedCash);
+
+      renderPlannedDeliveries();
+      renderReceivableCustomerList();
+      renderWeeklyKPIs();
+    }
+
+    function renderPlannedDeliveries() {
+      const planned = appState.transactions.filter(t => t.type === 'DELIVERY' && t.status === 'PLANNED');
+      const box = document.getElementById('planned-deliveries-box');
+      const list = document.getElementById('planned-deliveries-list');
+
+      if (planned.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      list.innerHTML = '';
+
+      planned.forEach(tx => {
+        const div = document.createElement('div');
+        div.className = 'bg-white p-3 rounded-xl border border-amber-200 flex items-center justify-between gap-2 text-xs';
+        div.innerHTML = `
+          <div>
+            <span class="font-bold text-slate-900">${tx.partyName}</span>
+            <span class="text-slate-400 ml-1">${tx.date}</span>
+            <div class="text-slate-600 mt-0.5">${tx.summary} (${fmtWon(tx.amount)})</div>
+          </div>
+          <button type="button" onclick="completePlannedDelivery('${tx.id}')" class="shrink-0 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-2 rounded-xl shadow-xs">
+            납품완료 전환
+          </button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    function completePlannedDelivery(txId) {
+      const tx = appState.transactions.find(t => t.id === txId);
+      if (!tx || tx.status === 'COMPLETED') return;
+
+      // 재고 차감
+      if (tx.items) {
+        tx.items.forEach(it => {
+          const prod = appState.products.find(p => p.id === it.productId);
+          if (prod) {
+            prod.stockBox = Math.max(0, Math.round((prod.stockBox - it.boxEquivalent) * 100) / 100);
+          }
+        });
+      }
+
+      // 미수금 반영
+      const cust = appState.customers.find(c => c.id === tx.customerId);
+      if (cust) {
+        cust.receivable += tx.amount;
+      }
+
+      tx.status = 'COMPLETED';
+      saveState();
+      renderSettlementTab();
+      updateLowStockBadge();
+      showToast(`${tx.partyName} 납품 완료 확정 (재고 차감 · 미수금 반영)`);
+    }
+
+    function renderReceivableCustomerList() {
+      const list = document.getElementById('receivable-customer-list');
+      list.innerHTML = '';
+
+      const debtors = appState.customers.filter(c => c.receivable > 0);
+      if (debtors.length === 0) {
+        list.innerHTML = '<div class="bg-white p-6 rounded-2xl text-center text-xs text-emerald-700 font-bold border border-emerald-200">모든 거래처의 미수금이 정산되었습니다! 🎉</div>';
+        selectedReceivableCustIds.clear();
+        updateSelectedRecSummary();
+        return;
+      }
+
+      debtors.forEach(c => {
+        const isChecked = selectedReceivableCustIds.has(c.id);
+        const label = document.createElement('label');
+        label.className = `flex items-center justify-between p-3.5 rounded-2xl border cursor-pointer select-none transition ${
+          isChecked ? 'bg-emerald-50/70 border-emerald-400' : 'bg-white border-slate-200'
+        }`;
+        label.innerHTML = `
+          <div class="flex items-center gap-3">
+            <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleReceivableCust('${c.id}')" class="w-5 h-5 rounded accent-emerald-600" />
+            <div>
+              <div class="text-sm font-bold text-slate-900">${c.name}</div>
+              <div class="text-[11px] text-slate-500">결제조건: ${c.paymentTerms}</div>
+            </div>
+          </div>
+          <strong class="text-sm font-bold text-rose-600">${fmtWon(c.receivable)}</strong>
+        `;
+        list.appendChild(label);
+      });
+      updateSelectedRecSummary();
+    }
+
+    function toggleReceivableCust(custId) {
+      if (selectedReceivableCustIds.has(custId)) {
+        selectedReceivableCustIds.delete(custId);
+      } else {
+        selectedReceivableCustIds.add(custId);
+      }
+      renderReceivableCustomerList();
+    }
+
+    function updateSelectedRecSummary() {
+      const selected = appState.customers.filter(c => selectedReceivableCustIds.has(c.id));
+      const sum = selected.reduce((s, c) => s + c.receivable, 0);
+      document.getElementById('selected-rec-summary').textContent = `${selected.length}곳 선택 (${fmtWon(sum)})`;
+    }
+
+    function processFullCollection() {
+      const selected = appState.customers.filter(c => selectedReceivableCustIds.has(c.id) && c.receivable > 0);
+      if (selected.length === 0) {
+        showToast('수금 처리할 거래처 체크박스를 먼저 선택해 주세요.', true);
+        return;
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      let totalPaid = 0;
+
+      selected.forEach(c => {
+        const amt = c.receivable;
+        totalPaid += amt;
+        c.receivable = 0;
+
+        appState.transactions.unshift({
+          id: 'TX-' + Date.now().toString().slice(-5) + Math.floor(Math.random() * 9),
+          type: 'COLLECTION',
+          date: today,
+          customerId: c.id,
+          partyName: c.name,
+          summary: '외상 미수금 전액 수금 완료',
+          amount: amt,
+          cost: 0,
+          margin: 0,
+          status: 'COMPLETED',
+          paid: true
+        });
+      });
+
+      appState.totalCollectedCash += totalPaid;
+      selectedReceivableCustIds.clear();
+      saveState();
+      renderSettlementTab();
+      showToast(`${selected.length}곳 총 ${fmtWon(totalPaid)} 수금 완료 처리됨`);
+    }
+
+    function openPartialPaymentModal() {
+      const selected = appState.customers.filter(c => selectedReceivableCustIds.has(c.id) && c.receivable > 0);
+      if (selected.length !== 1) {
+        showToast('부분 입금은 거래처 1곳만 체크한 상태에서 눌러주세요.', true);
+        return;
+      }
+      const cust = selected[0];
+      document.getElementById('partial-cust-name').textContent = cust.name;
+      document.getElementById('partial-cust-bal').textContent = fmtWon(cust.receivable);
+      document.getElementById('partial-pay-amount').value = Math.floor(cust.receivable / 2);
+      openModal('modal-partial-pay');
+    }
+
+    function submitPartialPayment() {
+      const selected = appState.customers.filter(c => selectedReceivableCustIds.has(c.id) && c.receivable > 0);
+      if (selected.length !== 1) return;
+      const cust = selected[0];
+
+      const payAmt = Math.max(0, Number(document.getElementById('partial-pay-amount').value) || 0);
+      if (payAmt <= 0 || payAmt > cust.receivable) {
+        showToast('입금액은 1원 이상, 현재 미수금 이하로 입력해 주세요.', true);
+        return;
+      }
+
+      cust.receivable -= payAmt;
+      appState.totalCollectedCash += payAmt;
+
+      appState.transactions.unshift({
+        id: 'TX-' + Date.now().toString().slice(-5),
+        type: 'COLLECTION',
+        date: new Date().toISOString().slice(0, 10),
+        customerId: cust.id,
+        partyName: cust.name,
+        summary: `부분 입금 (잔액 ${fmtWon(cust.receivable)})`,
+        amount: payAmt,
+        cost: 0,
+        margin: 0,
+        status: 'COMPLETED',
+        paid: true
+      });
+
+      saveState();
+      closeModal('modal-partial-pay');
+      renderSettlementTab();
+      showToast(`${cust.name} ${fmtWon(payAmt)} 부분 입금 처리됨`);
+    }
+
+    function renderWeeklyKPIs() {
+      const completedDeliveries = appState.transactions.filter(t => t.type === 'DELIVERY' && t.status === 'COMPLETED');
+      const purchases = appState.transactions.filter(t => t.type === 'PURCHASE');
+
+      const totalPurchase = purchases.reduce((s, t) => s + t.amount, 0);
+      const totalSales = completedDeliveries.reduce((s, t) => s + t.amount, 0);
+      const totalMargin = completedDeliveries.reduce((s, t) => s + t.margin, 0);
+      const avgMarginRate = totalSales > 0 ? (totalMargin / totalSales) * 100 : 0;
+      const totalRec = appState.customers.reduce((s, c) => s + c.receivable, 0);
+
+      document.getElementById('kpi-purchase').textContent = fmtWon(totalPurchase);
+      document.getElementById('kpi-sales').textContent = fmtWon(totalSales);
+      document.getElementById('kpi-margin').textContent = `${fmtWon(totalMargin)} (${avgMarginRate.toFixed(1)}%)`;
+      document.getElementById('kpi-collection').textContent = `${fmtWon(appState.totalCollectedCash)} / ${fmtWon(totalRec)}`;
+
+      const txList = document.getElementById('weekly-tx-list');
+      txList.innerHTML = '';
+
+      appState.transactions.slice(0, 15).forEach(tx => {
+        const badgeMap = {
+          DELIVERY: tx.status === 'COMPLETED'
+            ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800">납품완료</span>'
+            : '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">납품예정</span>',
+          PURCHASE: '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">매입입고</span>',
+          COLLECTION: '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">수금입금</span>'
+        };
+
+        const div = document.createElement('div');
+        div.className = 'p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2 text-xs';
+        div.innerHTML = `
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-1.5">
+              ${badgeMap[tx.type] || ''}
+              <strong class="text-slate-900">${tx.partyName}</strong>
+              <span class="text-[10px] text-slate-400">${tx.date}</span>
+            </div>
+            <div class="text-slate-600">${tx.summary}</div>
+          </div>
+          <div class="text-right shrink-0">
+            <strong class="text-slate-900 block">${fmtWon(tx.amount)}</strong>
+            ${tx.type === 'DELIVERY' ? `<span class="text-[10px] text-emerald-600 font-semibold">마진 +${tx.margin.toLocaleString()}</span>` : ''}
+          </div>
+        `;
+        txList.appendChild(div);
+      });
+    }
+
+    // 실제 UTF-8 BOM CSV 파일 다운로드
+    function exportWeeklyCSV() {
+      const headers = ['전표번호', '일자', '구분', '상태', '거래처/매입처', '적요', '금액(원)', '원가(원)', '마진액(원)'];
+      const rows = appState.transactions.map(t => {
+        const typeLabel = t.type === 'DELIVERY' ? '납품' : t.type === 'PURCHASE' ? '매입' : '수금';
+        const statusLabel = t.status === 'COMPLETED' ? '완료' : '예정';
+        return [
+          t.id,
+          t.date,
+          typeLabel,
+          statusLabel,
+          `"${t.partyName}"`,
+          `"${t.summary}"`,
+          t.amount,
+          t.cost || 0,
+          t.margin || 0
+        ].join(',');
+      });
+
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `유한킴벌리_유통정산_${today}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('주간 정산 CSV 파일이 다운로드되었습니다.');
+    }
+
+    // 초기화 모달 실행
+    function openResetModal() {
+      openModal('modal-reset');
+    }
+
+    function confirmResetData() {
+      appState = getInitialSeedData();
+      saveState();
+      deliveryCart = [];
+      checkedOrderProductIds = new Set(['P02', 'P06']);
+      selectedReceivableCustIds.clear();
+      closeModal('modal-reset');
+      switchTab('delivery');
+      showToast('초기 샘플 데이터로 복원되었습니다.');
+    }
+
+    // 앱 최초 부팅
+    window.addEventListener('DOMContentLoaded', () => {
+      switchTab('delivery');
+    });
+  </script>
+</body>
+</html>
